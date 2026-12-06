@@ -1,0 +1,28 @@
+server:
+  address: 127.0.0.1
+  port: 8080
+spring:
+  application:
+    name: casatransit
+  datasource:
+    url: ${APP_JDBC_URL:jdbc:postgresql://127.0.0.1:55432/casatransit}
+    username: ${APP_JDBC_USER:casatransit}
+    password: ${APP_JDBC_PASSWORD}
+  data:
+    mongodb:
+      uri: ${APP_MONGO_URI}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    clean-disabled: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
