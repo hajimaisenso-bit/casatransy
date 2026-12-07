@@ -1,7 +1,21 @@
 server:
   address: 127.0.0.1
   port: 8080
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${APP_SESSION_COOKIE_SECURE:false}
 spring:
+  servlet:
+    multipart:
+      max-file-size: 64MB
+      max-request-size: 65MB
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
   application:
     name: casatransit
   datasource:

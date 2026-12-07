@@ -11,3 +11,6 @@
 engine/runtime/
 engine/artifacts/
 *.log
+
+# Source-derived design fixtures remain local until data terms are qualified.
+frontend/design/data/

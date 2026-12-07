@@ -15,6 +15,7 @@
     "strictTemplates": true
   },
   "files": [
-    "src/main.ts"
+    "src/main.ts",
+    "src/design-preview.ts"
   ]
 }

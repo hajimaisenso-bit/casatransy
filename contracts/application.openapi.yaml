@@ -2,12 +2,263 @@ openapi: 3.1.1
 info:
   title: CasaTransit application REST — core
   version: 0.1.0
-  description: Proposed core vertical slice. Full backlog in README. Not implemented.
+  description: Staff authentication, network import, catalogue and historical timetable reads are implemented locally.
 servers:
 - url: /
 security:
 - staffSession: []
 paths:
+  /api/v1/staff/map-config:
+    get:
+      operationId: getMapConfiguration
+      description: Browser map configuration. Requires NETWORK_READ.
+      responses:
+        '200':
+          description: Configured satellite TileJSON URL or null
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  satelliteUrl: {type: [string, 'null'], format: uri}
+  /api/v1/staff/replay/pilot:
+    get:
+      operationId: getArchivedPilotReplay
+      description: Local recorded SUMO replay restricted to RUN_READ. Frame times are simulation seconds.
+      responses:
+        '200':
+          description: Archived pilot observations grouped by simulation time
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [run, frames]
+                properties:
+                  run: {type: string}
+                  stopNames:
+                    type: object
+                    additionalProperties: {type: string}
+                  frames:
+                    type: array
+                    items:
+                      type: object
+                      required: [seconds, vehicles]
+                      properties:
+                        seconds: {type: integer, minimum: 0}
+                        vehicles:
+                          type: array
+                          items:
+                            type: object
+                            required: [id, line, lon, lat]
+                            properties:
+                              id: {type: string}
+                              line: {type: string}
+                              lon: {type: number, minimum: -180, maximum: 180}
+                              lat: {type: number, minimum: -90, maximum: 90}
+                              speedKmh: {type: number}
+                              passengers: {type: integer}
+                              nextStop: {type: [string, 'null']}
+                              nextStopMeters: {type: integer}
+        '404': {description: Archived run has no configured replay artifact}
+  /api/v1/staff/network-imports:
+    post:
+      operationId: submitNetworkImport
+      description: Queue a GTFS catalogue and timetable preview. Requires NETWORK_WRITE.
+      parameters:
+      - {name: X-CSRF-TOKEN, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [sourceKey, name, file]
+              properties:
+                sourceKey: {type: string, pattern: '^[a-z0-9][a-z0-9-]{0,79}$'}
+                name: {type: string, maxLength: 160}
+                file: {type: string, format: binary}
+      responses:
+        '202': {$ref: '#/components/responses/NetworkImportStatus'}
+        '400': {description: Invalid dataset or archive}
+        '413': {description: File exceeds the upload limit}
+        '503': {description: GTFS validator unavailable}
+  /api/v1/staff/network-imports/{id}:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getNetworkImport
+      description: Read validation notices and line count. Requires NETWORK_WRITE.
+      responses:
+        '200': {$ref: '#/components/responses/NetworkImportStatus'}
+        '404': {description: Unknown import}
+  /api/v1/staff/network-imports/{id}/confirm:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: confirmNetworkImport
+      description: Commit the validated archive. Repeating confirmation returns its revision. Requires NETWORK_WRITE.
+      parameters:
+      - {name: X-CSRF-TOKEN, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sourceSha256]
+              properties:
+                sourceSha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+      responses:
+        '201': {$ref: '#/components/responses/NetworkImportStatus'}
+        '404': {description: Unknown import}
+        '409': {description: Preview pending, rejected or checksum mismatch}
+  /api/v1/staff/network-versions:
+    get:
+      operationId: listNetworkVersions
+      x-contract-status: implemented
+      description: List immutable, validated catalogue revisions, newest first.
+      parameters:
+      - $ref: '#/components/parameters/NetworkPageLimit'
+      - $ref: '#/components/parameters/NetworkPageOffset'
+      responses:
+        '200':
+          description: Page of network revisions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NetworkCatalogueVersion'
+        '400':
+          description: Invalid pagination
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Staff session required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: NETWORK_READ required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/staff/network-versions/{id}/lines:
+    get:
+      operationId: listNetworkVersionLines
+      x-contract-status: implemented
+      description: List bus lines in the exact revision, ordered by public code and source route ID.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - $ref: '#/components/parameters/NetworkPageLimit'
+      - $ref: '#/components/parameters/NetworkPageOffset'
+      responses:
+        '200':
+          description: Page of bus lines
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NetworkCatalogueLine'
+        '400':
+          description: Invalid ID or pagination
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Staff session required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: NETWORK_READ required
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Unknown network revision
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/staff/network-versions/{version}/stop-lines:
+    get:
+      operationId: listLinesServingStop
+      description: Find lines using an exact GTFS stop ID in the specified network revision. Requires NETWORK_READ.
+      parameters:
+      - {name: version, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: stop, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Distinct lines from the same revision
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [sourceRouteId, publicCode, name]
+                  properties:
+                    sourceRouteId: {type: string}
+                    publicCode: {type: string}
+                    name: {type: string}
+  /api/v1/staff/network-versions/{version}/patterns:
+    get:
+      operationId: listLinePatterns
+      description: Read ordered stop occurrences and optional qualified GTFS geometry for a line. Requires NETWORK_READ.
+      parameters:
+      - {name: version, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: route, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Patterns in the requested revision and source route
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ImportedLinePattern'
+  /api/v1/staff/network-versions/{version}/patterns/{pattern}/trips:
+    get:
+      operationId: listPatternTripsForDate
+      description: Read up to 25 scheduled trips applicable to the specified service day. Requires NETWORK_READ.
+      parameters:
+      - {name: version, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: pattern, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: date, in: query, required: true, schema: {type: string, format: date}}
+      - $ref: '#/components/parameters/NetworkPageOffset'
+      responses:
+        '200':
+          description: Scheduled trips ordered by departure
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, times]
+                  properties:
+                    id: {type: string}
+                    times:
+                      description: Arrival and departure pairs in occurrence order containing service-day seconds or null.
+                      type: array
+                      items:
+                        type: array
+                        minItems: 2
+                        maxItems: 2
+                        items: {type: [integer, 'null'], minimum: 0}
+        '400': {description: Invalid date, offset or identifier}
   /api/v1/auth/csrf:
     get:
       operationId: getCsrf
@@ -83,7 +334,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-      x-contract-status: proposed
+      x-contract-status: implemented
       security: []
   /api/v1/auth/login:
     post:
@@ -187,7 +438,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-      x-contract-status: proposed
+      x-contract-status: implemented
       security: []
       requestBody:
         required: true
@@ -270,7 +521,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-      x-contract-status: proposed
+      x-contract-status: implemented
   /api/v1/auth/logout:
     post:
       operationId: logout
@@ -337,7 +588,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-      x-contract-status: proposed
+      x-contract-status: implemented
   /api/v1/staff/plan-versions/{id}:
     get:
       operationId: getPlanVersion
@@ -2025,7 +2276,91 @@ paths:
       x-contract-status: proposed
       security: []
 components:
+  responses:
+    NetworkImportStatus:
+      description: Current import preview
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id, status, lineCount, notices]
+            properties:
+              id: {type: string, format: uuid}
+              status: {type: string, enum: [pending, ready, rejected, confirmed]}
+              sourceSha256: {type: [string, 'null']}
+              lineCount: {type: integer}
+              error: {type: [string, 'null']}
+              versionId: {type: [string, 'null'], format: uuid}
+              notices:
+                type: array
+                items:
+                  type: object
+                  required: [code, severity, count]
+                  properties:
+                    code: {type: string}
+                    severity: {type: string}
+                    count: {type: integer}
+  parameters:
+    NetworkPageLimit:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 100}
+    NetworkPageOffset:
+      name: offset
+      in: query
+      schema: {type: integer, minimum: 0, default: 0}
   schemas:
+    ImportedLinePattern:
+      type: object
+      required: [id, direction, destination, shapeId, stops, coordinates]
+      properties:
+        id: {type: string, format: uuid}
+        direction: {type: [string, 'null']}
+        destination: {type: [string, 'null']}
+        shapeId: {type: [string, 'null']}
+        coordinates:
+          type: [array, 'null']
+          description: Qualified GTFS LineString coordinates in longitude and latitude order
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items: {type: number}
+        stops:
+          type: array
+          items:
+            type: object
+            required: [id, sequence, name, lat, lon, pickup, dropoff]
+            properties:
+              id: {type: string}
+              sequence: {type: integer, minimum: 1}
+              name: {type: string}
+              lat: {type: [number, 'null']}
+              lon: {type: [number, 'null']}
+              pickup: {type: integer}
+              dropoff: {type: integer}
+    NetworkCatalogueVersion:
+      type: object
+      additionalProperties: false
+      required: [id, sourceKey, name, version, sourceSha256, lineCount]
+      properties:
+        id: {type: string, format: uuid}
+        sourceKey: {type: string}
+        name: {type: string}
+        version: {type: integer, minimum: 1}
+        sourceSha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        lineCount: {type: integer, minimum: 1}
+        serviceStart: {type: [string, 'null'], format: date}
+        serviceEnd: {type: [string, 'null'], format: date}
+    NetworkCatalogueLine:
+      type: object
+      additionalProperties: false
+      required: [id, sourceRouteId, publicCode, name]
+      properties:
+        id: {type: string, format: uuid}
+        sourceRouteId: {type: string}
+        publicCode: {type: string}
+        name: {type: string}
     Problem:
       type: object
       properties:

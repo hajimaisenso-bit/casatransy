@@ -1,2 +1,2 @@
-/** Transport module placeholder. Implement only with the corresponding slice. */
+/** Owns versioned network data and GTFS catalogue import. */
 package ma.casatransit.transport;

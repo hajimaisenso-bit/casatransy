@@ -62,3 +62,8 @@ Re-read the [awesome-transit index](https://github.com/MobilityData/awesome-tran
 - GTFS-to-Chart's current README requires Node 24.22.3+, generates Schedule charts rather than refreshing Realtime feeds, and warns that circular routes, repeated stops and variant trips may be omitted or rendered poorly. Keep it an optional isolated schedule QA utility, not the source of truth for CasaTransit patterns or the live chart implementation.
 
 The catalogue's CC0 license applies to the list, not to the separately licensed projects. Reusing a package, adapting a licensed code excerpt and studying a workflow are distinct adoption choices. Keep source attribution and required notices for actual reuse; there is no need to clone or install the entire catalogue.
+
+
+## Map and tracking follow-up — 2026-12-06
+
+See [UI references and map plan](design/ui-references-and-map-plan.md) for the user-supplied reference images, current MapLibre/Turf recommendation, optional basemap styles/PMTiles and deferred deck.gl/Valhalla decisions. That document separates rendering, observation-based movement, pattern matching and new route calculation. Mapping packages remain candidates; the validator CLI has since been executed under F02, as recorded in engine/evidence/README.md. Use the working local Angular catalogue preview as reusable presentation code rather than importing a second frontend stack.

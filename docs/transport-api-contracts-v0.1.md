@@ -41,12 +41,13 @@ All paths in this table are relative to `/api/v1/staff` unless otherwise indicat
 | AUTH | GET `/roles` | A | Roles and permission catalogue |
 | AUTH | GET `/audit-entries` | A | Filter by actor, action, date |
 | NET / UC-01 | POST `/network-imports` | P | Multipart GTFS ZIP; async validation preview, 202 |
-| NET | GET `/network-imports/:id` | P | Status, canonical validator and SUMO mapping diagnostics |
+| NET | GET `/network-imports/:id` | P | Status and canonical validator notice totals. SUMO compatibility is assessed separately. |
 | NET | POST `/network-imports/:id/confirm` | P | Commit verified preview hash to version, 201 |
-| NET | GET `/network-versions` | R | Versions, supported counts, status |
-| NET | GET `/network-versions/:id/lines` | R | Lines for exact version |
+| NET | GET `/network-versions` | R | Paginated catalogue revisions, source hash and line count |
+| NET | GET `/network-versions/:id/lines` | R | Paginated bus lines for the exact revision |
 | NET | GET `/network-versions/:id/stops` | R | Search or bounded bbox |
-| NET | GET `/network-versions/:id/patterns` | R | Filter line/direction, executable state |
+| NET | GET `/network-versions/:id/patterns` | R | Filter by source route and return ordered occurrences plus optional geographic shape |
+| SCH | GET `/network-versions/:id/patterns/:pattern/trips` | R | Paged schedule for a selected service date. Each arrival/departure pair is indexed by stop occurrence. |
 | NET | GET `/patterns/:id` | R | Ordered stop occurrences and geometry provenance |
 | NET | POST `/network-versions/:id/drafts` | P | Clone immutable version for editing |
 | NET | PUT `/network-versions/:id/patterns/:patternId` | P | Draft-only ordered stops/geometry edits |

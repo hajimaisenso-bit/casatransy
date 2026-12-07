@@ -12,6 +12,35 @@ Revision 2026-12-06: preserve the original ticket IDs; add the prerequisites bel
 
 The latest agreed operator/live-simulation decisions guide this sequence. Earlier fixture milestones and AI Studio prompts are design history, not instructions to build a standalone mockup or present fixtures as operational evidence. Preserve the functional business rules and machine-readable contracts; resolve conflicts explicitly before implementing the affected ticket.
 
+## Next batch · From Lignes to a mapped timetable
+
+**Starting point.** Staff can sign in and browse 62 lines from the imported historical Casablanca revision. Ordered stops currently appear in the design preview. The next operator task is to open a line, choose its exact variant and a historical trip, and locate a scheduled stop on the map.
+
+| Order and tickets | Work and dependency | Observable acceptance |
+| --- | --- | --- |
+| 1 · F01 / N02 | Use the existing catalogue read contract to finish stable line URLs for the selected revision. Review the existing picker and parcours hover in the signed-in app. | Open a line by keyboard, reload its URL, then go Back to the previous search. The picker shows the current choice when closed. Hover stays subtle, focus has a visible outline, and the selected occurrence has a persistent marker. |
+| 2 · F02 / N01 / S00 | Finish N01 staff upload, preview and confirmation. Qualify the filtered archive for historical schedule use and record exclusions and timing limitations. Extend the same importer to attach a schedule to an existing revision, including when its ZIP hash already exists. | Cancelled or invalid imports leave the active catalogue intact. Reimporting the same file fills missing schedule data once. Check calendar exceptions, a loop with a repeated stop, a missing time and a trip past 24:00 against a small fixture. |
+| 3 · N03 | Once the revision and schedule are available, expose pattern, ordered occurrence, optional verified shape and trip times through the staff API. Check shape association for each displayed variant. | Two variants sharing a direction remain distinct. A repeated stop can be selected by occurrence. A historical service date yields the matching trip times, with explicit absence wherever data is missing. |
+| 4 · F01 / N04 | Connect the existing inspector to N03. Review one basemap for Casablanca coverage, usage terms and attribution. Use MapLibre for the qualified shape, stop symbols and selection. | On desktop, choose a variant and read its stop ladder beside the map. On mobile, reach direction and stops before the map. Selecting from either view identifies the same occurrence, including overlapping loop stops. Switching trips clears incompatible times. The list remains usable if tiles fail. |
+
+**Visual review throughout.** Use the three references in [the map design notes](docs/design/ui-references-and-map-plan.md). Give the route number and destination first priority. Keep street labels quiet enough to read the selected route, use a distinct outline for the selected stop, and align scheduled times with tabular digits. Show the historical service date beside the trip selector. Check the signed-in flow at desktop and phone widths and complete it by keyboard. Record the rendered result and remaining issues in the ledger at the navigation and map checkpoints.
+
+**Batch exit.** Demonstrate one real historical trip end to end and one missing-data case. Run the focused import and API checks for changed behavior and the Angular production build after frontend changes. If a data gate fails, record the affected revision or pattern and continue eligible navigation, list and fallback work.
+
+**Following batch.** Qualify the fixed SUMO pilot inputs and their exact pattern mappings in F02, then implement run registration and FastAPI/SUMO ingestion (O00–O01), fleet delivery and inspection (O02–O03), and run recovery (O04). Predictions follow qualified observations and model checks in P01–P02. Historical averages have a separate stop-event dependency in H00.
+
+## Current batch · Poste de contrôle en direct
+
+The French menu names come from [the art direction](docs/casatransit-ui-art-direction-v0.2.md) and the workflows from [the UI/UX spec](docs/transport-ui-ux-specification-v0.1.md). **Réseau** opens a line and its exact direction. **Poste de contrôle** follows active buses in a running SUMO simulation. **Historique et replay** remains separate. The complete navigation also includes Vue d’ensemble, Incidents, Parc véhicules, Plans de service, Optimisation, Laboratoire de simulation, Performances and Administration as their workflows ship.
+
+| Order | Tickets | Work and acceptance |
+| --- | --- | --- |
+| 1 | F02 / O00 | Run the checksum-pinned pilot configuration and archived road network with a pinned SUMO/TraCI version. Capture time, vehicle identity, coordinates and speed directly from a running process. Reconcile the pilot configuration clock with the archived research report before claiming parity. |
+| 2 | O00 / O01 / O04 | Spring owns approval, run and attempt identity, and the single active slot. The external command requests the authorized run and FastAPI starts the pinned SUMO process. Ingest observations and stop events with ordered identities, freshness, retry and failure recovery. |
+| 3 | O02 / O03 | Build Poste de contrôle with line and vehicle selection, map follow, current position on the route strip and stable vehicle detail URLs. The vehicle inspector shows speed, actual previous-stop and origin departures, next stop and source-labelled arrivals. Snapshot, reconnect and stale states must preserve the selected vehicle. |
+| 4 | F01 / N04 / O03 | Use a graphite navigation rail and a full-height map with a layers menu and grouped zoom/recenter controls. Keep the selected vehicle and route readable at desktop and phone widths. Use the interaction conventions from familiar map apps with CasaTransit’s own visual design. |
+| 5 | P01 / P02 / L01 | Evaluate qualified ETA inputs. Show next-stop and terminal predictions when supported, with a matching timetable fallback and explicit unavailable states. Compare estimates against actual stop events before claiming model accuracy. |
+
 ## Data and module boundaries
 
 - **Network** owns feed revision, lines, directions, patterns and stop occurrences. A pattern is an ordered stop variant. A repeated stop ID can occur more than once. Use feed revision, pattern ID and occurrence index across the UI and read contracts.
@@ -24,6 +53,17 @@ The latest agreed operator/live-simulation decisions guide this sequence. Earlie
 ## Ticket workflow
 
 Each ticket delivers one observable capability within one layer. A backend ticket is done when its API or engine behavior can be exercised against evidence. A frontend ticket is done when the operator interaction works against that contract. Build sequentially by default. A fresh session claims one ready ticket in `state.md`; one owner records evidence and the next action before handing off.
+
+### Maintainability and working agreement
+
+- Before implementation, name the ticket, observable result, existing code to reuse and completion checks. Continue through implementation and verification without asking after each command; report a real blocker when one prevents progress.
+- Read the ledger and relevant files rather than repeatedly loading the complete history. Use one agent. Keep progress updates short and describe outcomes instead of tool activity.
+- Keep Angular browser code in `frontend/`, Spring application and business rules in `backend/`, scientific adapters and execution in `engine/`, and service configuration in `infra/`. Keep research archives read-only and generated evidence out of source control.
+- Extend the owning backend module. Controllers handle HTTP, application services enforce use cases, and persistence stays internal to that module. Cross-module calls use explicit public interfaces; do not access another module's internal classes or tables directly.
+- Login/session extraction completed on 2026-12-06: `frontend/src/main.ts` contains bootstrap only, the app component owns the shell/health check, and the auth feature owns the form and typed session service. Keep catalogue and line-detail behavior in their own feature components; share code only when multiple actual callers need it.
+- Search existing code, contracts and installed dependencies before adding a helper or library. Prefer framework facilities. Add a dependency only for an implemented requirement, recording its purpose and license. Do not add speculative abstractions, empty services or unused runtime code; existing package markers are architectural scaffolding, not completed features.
+- Validate external inputs, enforce permissions on the backend, preserve source provenance and expose safe failures. Use descriptive names, small cohesive functions, typed boundary models and versioned database migrations. Keep credentials out of tracked files.
+- Finish each ticket with relevant checks, a diff review for duplication/dead code, and a ledger update naming changed behavior, checks and remaining limits. Keep Git checkpoints focused on one concern; inspect secrets and generated files before committing. Do not mark planned modules as implemented.
 
 For every frontend ticket, read **UI baseline** — `DESIGN.md`, `docs/transport-ui-ux-specification-v0.1.md`, `docs/casatransit-ui-art-direction-v0.2.md`, and the approved reference images indexed by F01. Match the relevant reference for layout and interaction. The old fixture UI is interaction history. Record desktop, mobile and keyboard validation; use Impeccable for review.
 
@@ -58,7 +98,7 @@ Before incorporating third-party source, record its upstream URL, release/commit
 ### F01 — Approve visual references for the operator flow · Frontend design
 - **Blocked by** F00 for checking files into the working project.
 - **Read** `DESIGN.md`, UI/UX specification and art direction named above, plus the milestone file `docs/transport-lignes-milestone-v0.1.md`.
-- **Build** capture or add references for catalog, line-detail timeline and vehicle inspector, then review the concrete first-flow design with the user. Index paths, source and intended interaction in `DESIGN.md`. Use MBTA Skate as a workflow reference and the existing CasaTransit art direction for visual language. Select a tile/style source with documented usage conditions, attribution and failure behavior before N04.
+- **Build** maintain the local working catalogue/stop-inspector preview and the user-supplied reference index, then review the concrete first-flow design with the user. Timeline and vehicle inspector references guide later capabilities; do not invent those data in the preview. Index paths, source and intended interaction in `DESIGN.md`. Use MBTA Skate as a workflow reference and the existing CasaTransit art direction for visual language. Select a tile/style source with documented usage conditions, attribution and failure behavior before N04.
 - **Accept** the operator flow has reference images available to fresh sessions and review notes for desktop and mobile. The approved hierarchy names the stop ladder, timing breakdown, map and bus inspector. Record approval in the ledger.
 
 ### F02 — Qualify the network, history and pilot inputs · Engine/data
@@ -66,6 +106,8 @@ Before incorporating third-party source, record its upstream URL, release/commit
 - **Read** `engine/evidence/README.md`, handoff and open-source reference named above, `docs/transport-domain-model-v0.1.md`.
 - **Build** identify feed provenance/revision and coverage, archive schema and run scope, SUMO network/scenario and the qualified model bundle. Verify IDs and clocks across inputs. Keep original research archives read-only.
 - **Accept** identify data location, checksums, provenance, usage conditions and version for each input; record feed validity dates, which pilot patterns actually join, and missing fields. Check source archive/manifest integrity before extraction. A newer feed must not inherit old pilot support from a matching route number: preserve the pinned pilot revision and require explicit pattern/occurrence mappings. Feed coverage, observed service and prediction eligibility have distinct evidence. Record every still-missing input and qualification result independently.
+
+F02 filtering decision (2026-12-06): exclude contradictory trips with a source-hashed manifest; remove an entire route only if no retained trips remain. The derived feed keeps 62 routes/26,148 trips and passes blocking validator checks, but remains partial and expired. Preserve warnings and provenance on import; zero ERROR notices do not approve timing, geometry or simulation use. Feed terms and historical import capability still need explicit qualification before N01.
 
 ### F03 — Establish minimum staff access · Backend/frontend
 - **Blocked by** F00 backend/frontend and application PostgreSQL checks.
@@ -76,9 +118,9 @@ Before incorporating third-party source, record its upstream URL, release/commit
 ## Phase 1 · Network and fleet
 
 ### N01 — Import and list the verified bus lines · Backend
-- **Blocked by** F00, F03 and the feed portion of F02.
+- **Blocked by** F00 and F03 for implementation against a synthetic fixture. Local historical catalogue adoption is verified. Public distribution requires resolution of the recorded data terms. Schedule and geometry qualification remain separate.
 - **Read** network and import sections of `docs/transport-functional-specification-v0.2.md`, domain model, `docs/transport-api-contracts-v0.1.md`, application OpenAPI.
-- **Build** validate and import a versioned GTFS feed. Expose a staff catalog read endpoint for the selected revision. Use OneBusAway GTFS Modules for parsing and evaluate the MobilityData validator CLI on valid and invalid fixtures.
+- **Build** validate and import a versioned GTFS feed. Expose staff catalogue reads for revisions and lines. The initial local startup import exercises this path against a synthetic feed. Staff upload, preview and confirmation remain separate steps in this ticket. Use OneBusAway GTFS Modules for parsing and evaluate the MobilityData validator CLI on valid and invalid fixtures.
 - **Accept** the read endpoint returns every bus route in that feed once, including lines outside SUMO coverage. An invalid import cannot activate a revision. Repeat import preserves stable references and avoids duplicates.
 
 ### S00 — Import calendars, trips and scheduled stop times · Backend
