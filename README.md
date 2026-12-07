@@ -1,6 +1,6 @@
 # CasaTransit — foundation v0.1
 
-**Not the finished application.** This starter is for local development, not production. It contains the design baseline, 33-operation core API contracts and minimal build manifests. The Angular screen is a health check only, not a new design prototype. Python health reports no available computational capability. No staff authentication, GTFS import, SUMO run, prediction, CP-SAT or telemetry implementation exists yet. Do not send physical commands or expose this package to the internet.
+**Not the finished application.** This starter is for local development, not production. It contains the design baseline, 33-operation core API contracts and minimal build manifests. The Angular shell provides staff login/logout and a backend health check. Python health reports no available computational capability. Staff sessions and explicit permissions are implemented. GTFS import, SUMO runs, prediction, CP-SAT and telemetry are pending. Do not send physical commands or expose this package to the internet.
 
 ## 1. Prerequisites on Fedora
 
@@ -33,7 +33,7 @@ cd backend
 ./mvnw spring-boot:run
 ```
 
-Check `curl http://127.0.0.1:8080/actuator/health`. Only health is permitted, all other requests denied; initial Flyway migration creates namespaces only. Empty module placeholders have no business behavior. No ORM creates tables automatically.
+Check `curl http://127.0.0.1:8080/actuator/health`. Health and the session bootstrap/login endpoints are public. Staff reads require a session and explicit permissions; other feature endpoints remain denied. Flyway V2 adds staff accounts, roles, permissions and login/logout audit entries. Empty module placeholders have no business behavior. No ORM creates tables automatically.
 
 Engine (new terminal, from repository root):
 
@@ -58,7 +58,7 @@ npm run build
 npm start
 ```
 
-Open http://127.0.0.1:4200 and click the backend check. `package-lock.json` pins the clean frontend install; `engine/requirements-test.lock` pins the tested Python health/test environment. Keep `requirements.txt` and `requirements-test.txt` as the dependency inputs; regenerate the lock deliberately when those inputs change. Install MapLibre, ECharts, selected Turf utilities, CDK/Tailwind/Lucide in their first actual feature spikes; do not indiscriminately install all references. Keep UI styling open for review.
+Open http://127.0.0.1:4200 and sign in. Before starting the backend for the first time, set `APP_BOOTSTRAP_USERNAME` and `APP_BOOTSTRAP_PASSWORD` in your shell or ignored `infra/.env` (at least 16 characters and at most 72 UTF-8 bytes). Bootstrap grants PLANNER/DISPATCHER access, never review/publish privileges, and never resets or re-enables an existing account. No default password ships. Sessions expire after 30 minutes of inactivity and use HttpOnly/SameSite=Lax cookies; set `APP_SESSION_COOKIE_SECURE=true` with HTTPS. The CSRF endpoint returns a session-bound token mirrored in the XSRF-TOKEN cookie; send its JSON token in X-CSRF-TOKEN. Login rotates the session ID and invalidates the previous CSRF token. Logout invalidates the session. Account status and permissions are refreshed on each API request. Sessions are local in-memory sessions and are lost when the backend restarts. `package-lock.json` pins the clean frontend install; `engine/requirements-test.lock` pins the tested Python health/test environment. Keep `requirements.txt` and `requirements-test.txt` as the dependency inputs; regenerate the lock deliberately when those inputs change. Install MapLibre, ECharts, selected Turf utilities, CDK/Tailwind/Lucide in their first actual feature spikes; do not indiscriminately install all references. Keep UI styling open for review.
 
 ## 4. Version control
 
@@ -90,3 +90,31 @@ Project-scoped Codex skills are bundled in `.agents/skills/` with their upstream
 | Caveman | [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman/tree/c1b12c1771c2314a7f2ea0ec7d503f50e323f6c4) |
 | Ponytail | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail/tree/ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10) |
 | Impeccable | [pbakaus/impeccable](https://github.com/pbakaus/impeccable/tree/2c8eadfe116fd49e53ac8bc7e0b90495758335e5) |
+
+## Local network catalogue import
+
+The startup importer accepts a local GTFS ZIP that you have qualified for the intended use. Keep the original archive with its checksum for reproducibility. From the repository root, after exporting the backend database settings above:
+
+```bash
+java -jar backend/target/backend-0.1.0-SNAPSHOT.jar \
+  --app.network.import.zip=/absolute/path/to/fixture.zip \
+  --app.network.import.validator=/absolute/path/to/gtfs-validator-9.0.1-cli.jar \
+  --app.network.import.source-key=synthetic-test \
+  --app.network.import.name="Synthetic test network"
+```
+
+Use the same source key for revisions of the same feed. Validation errors prevent a revision from being stored. Retrying identical bytes returns the same revision. Remove the import options for ordinary startup. The protected catalogue endpoints are `GET /api/v1/staff/network-versions` and `GET /api/v1/staff/network-versions/{id}/lines`, with pagination in the application OpenAPI spec. They expose standard bus routes (GTFS route type 3). A catalogue revision records line data and validation evidence. Schedule, geometry and simulation capabilities require separate verification.
+
+Staff with `NETWORK_WRITE` can upload, validate and confirm a GTFS file through the staff import endpoints. Configure `app.network.import.validator` for this workflow. The map workspace omits import controls. Confirmation imports the catalogue and its historical timetable into the same revision. Reusing the original archive and source key fills missing detail on an older revision without creating a duplicate. Only GTFS shapes that pass the stop-order check appear on the map.
+
+
+## Local movement replay and satellite tiles
+
+The **Suivi** workspace plays archived SUMO positions on their simulation clock. Export the local 73B archive, then pass the generated file to Spring with `--app.replay.pilot-json=/absolute/path/to/pilot-replay-73B.json`. The endpoint requires `RUN_READ`.
+
+```bash
+python3 engine/evidence/export_pilot_replay.py /path/to/73B.zip engine/artifacts/pilot-replay-73B.json --pilot /path/to/pilot.zip
+```
+
+Set `APP_MAP_MAPTILER_BROWSER_KEY` to an origin-restricted MapTiler browser key to enable **Satellite**. The browser receives this key to load attributed tiles. See [MapTiler browser key setup](https://docs.maptiler.com/guides/developer/credentials/api-key/).
+# casatrasit
