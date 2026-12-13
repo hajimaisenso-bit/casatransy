@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.Stream;
+import ma.casatransit.identity.StaffIdentity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -30,7 +31,8 @@ class StaffAccounts implements UserDetailsService {
     record View(UUID id, String displayName, List<String> roles, List<String> permissions,
                 String locale) implements Serializable {}
 
-    record Staff(String username, String password, boolean enabled, View view) implements UserDetails {
+    record Staff(String username, String password, boolean enabled, View view) implements UserDetails, StaffIdentity {
+        @Override public UUID staffId() { return view.id(); }
         @Override public String getUsername() { return username; }
         @Override public String getPassword() { return password; }
         @Override public boolean isEnabled() { return enabled; }

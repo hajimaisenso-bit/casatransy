@@ -49,13 +49,20 @@ class SecurityConfiguration {
     @Bean SecurityFilterChain filterChain(HttpSecurity http, HttpSessionCsrfTokenRepository csrf,
             HttpSessionSecurityContextRepository context, StaffAccounts accounts, ApiFailures failures) throws Exception {
         return http
-            .csrf(c -> c.csrfTokenRepository(csrf))
+            .csrf(c -> c.csrfTokenRepository(csrf).ignoringRequestMatchers("/internal/v1/runs/**", "/internal/v1/artifacts/*"))
             .securityContext(c -> c.securityContextRepository(context))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health", "/api/v1/auth/csrf", "/api/v1/auth/login").permitAll()
                 .requestMatchers("/api/v1/auth/me").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/v1/staff/network-versions/**").hasAuthority("NETWORK_READ")
                 .requestMatchers(HttpMethod.GET, "/api/v1/staff/replay/pilot").hasAuthority("RUN_READ")
+                .requestMatchers(HttpMethod.POST, "/api/v1/staff/runs/releases/73b").hasAuthority("RUN_RELEASE")
+                .requestMatchers(HttpMethod.POST, "/internal/v1/runs/*/attempts/*/event-batches", "/internal/v1/runs/*/attempts/*/status").permitAll()
+                .requestMatchers(HttpMethod.GET, "/internal/v1/artifacts/*").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/staff/runs").hasAuthority("RUN_START")
+                .requestMatchers(HttpMethod.GET, "/ws", "/api/v1/staff/operations/active-context",
+                    "/api/v1/staff/runs/*", "/api/v1/staff/runs/*/snapshot",
+                    "/api/v1/staff/runs/*/vehicles/*").hasAuthority("RUN_READ")
                 .requestMatchers(HttpMethod.GET, "/api/v1/staff/map-config").hasAuthority("NETWORK_READ")
                 .requestMatchers("/api/v1/staff/network-imports/**").hasAuthority("NETWORK_WRITE")
                 .anyRequest().denyAll())

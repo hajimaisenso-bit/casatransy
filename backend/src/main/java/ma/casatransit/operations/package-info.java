@@ -1,2 +1,2 @@
-/** Operations module placeholder. Implement only with the corresponding slice. */
+/** Staff operating context and live simulation projections. */
 package ma.casatransit.operations;

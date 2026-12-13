@@ -1,5 +1,6 @@
 export interface CatalogueStop {
   id: string;
+  patternStopId?: string;
   sequence: number;
   lat?: number | null;
   lon?: number | null;
@@ -42,8 +43,11 @@ export interface MapStop {
   index: number;
 }
 
+export interface ScheduledTrip { id: string; times: [number | null, number | null][]; }
+
 export interface MapVehicle {
   id: string;
+  displayId?: string;
   line: string;
   lon: number;
   lat: number;
@@ -51,4 +55,7 @@ export interface MapVehicle {
   passengers?: number;
   nextStop?: string | null;
   nextStopMeters?: number;
+  observedMs?: number;
+  tripId?: string;
+  stale?: boolean;
 }

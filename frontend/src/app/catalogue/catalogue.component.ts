@@ -1,29 +1,30 @@
-import { Component, computed, ElementRef, HostListener, input, resource, linkedSignal, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, effect, HostListener, input, resource, linkedSignal, signal, viewChild } from '@angular/core';
 import { RouteMapComponent } from './route-map.component';
 import { ChoicePickerComponent } from '../shared/choice-picker.component';
-import { CatalogueLine, CataloguePattern, CataloguePreview, MapRoute, MapStop } from './catalogue.models';
+import { CatalogueLine, CataloguePattern, CataloguePreview, MapRoute, MapStop, ScheduledTrip } from './catalogue.models';
+import { LucideArrowRight, LucideClock3, LucideMapPin, LucideRoute, LucideX } from '@lucide/angular';
 
 interface StopLine { sourceRouteId: string; publicCode: string; name: string; }
 
 const ROUTE_COLORS = ['#245797', '#a33b45', '#08756a', '#8042a2', '#935214', '#47711e'];
 
-interface ScheduledTrip { id: string; times: [number | null, number | null][]; }
-
 @Component({
   selector: 'app-catalogue',
   standalone: true,
-  imports: [ChoicePickerComponent, RouteMapComponent],
+  imports: [ChoicePickerComponent, RouteMapComponent, LucideArrowRight, LucideClock3, LucideMapPin, LucideRoute, LucideX],
   templateUrl: './catalogue.component.html',
   styleUrl: './catalogue.component.css',
 })
 export class CatalogueComponent {
   readonly data = input.required<CataloguePreview>();
   readonly revision = input('');
-  readonly satelliteUrl = input<string>();
+  readonly satelliteStyleUrl = input<string>();
+  readonly terrainUrl = input<string>();
   readonly preview = input(true);
   readonly query = signal('');
   readonly selectedId = signal<string | null>(null);
   readonly stopIndex = signal(0);
+  private readonly urlRevision = signal(0);
   private readonly stopLadder = viewChild<ElementRef<HTMLOListElement>>('stopLadder');
   private readonly detailHeading = viewChild<ElementRef<HTMLElement>>('detailHeading');
   readonly selectedLine = computed(() => this.data().lines.find(line => line.id === this.selectedId()) ?? (this.selectedId() ? undefined : this.data().lines.at(0)));
@@ -202,11 +203,19 @@ export class CatalogueComponent {
       next ? times[stop.index + 1]?.[0] : times.at(-1)?.[0]);
   }
 
-  closeStop() { this.hover.set(undefined); }
+  closeStop() {
+    this.hover.set(undefined);
+    this.updateUrl({arret: null});
+  }
 
   inspectStop(stop: MapStop) {
     this.hover.set(stop);
     if (stop.route.pattern.id === this.pattern()?.id) this.selectMapStop(stop.index);
+    else if (!this.preview() && stop.route.pattern.id) {
+      this.selectedId.set(stop.route.line.id);
+      this.updateUrl({ligne: stop.route.line.id, parcours: stop.route.pattern.id,
+        arret: stop.route.pattern.stops[stop.index]?.patternStopId ?? null});
+    }
   }
 
   private duration(start?: number | null, end?: number | null) {
@@ -219,7 +228,9 @@ export class CatalogueComponent {
 
   setServiceDate(value: string) {
     const parsed = new Date(value);
-    this.serviceDate.set(!Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : '');
+    const valid = !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : '';
+    this.serviceDate.set(valid);
+    this.updateUrl({date: valid || null, course: null});
   }
 
   retryDetails() { this.details.reload(); }
@@ -250,23 +261,52 @@ export class CatalogueComponent {
 
   ngOnInit() { this.restoreLocation(); }
 
+  constructor() {
+    effect(() => {
+      this.urlRevision();
+      if (this.preview()) return;
+      const params = new URL(location.href).searchParams;
+      this.query.set(params.get('q') ?? '');
+      this.selectedId.set(params.get('ligne'));
+      const patterns = this.patterns();
+      const patternId = params.get('parcours');
+      if (patterns.length && patternId) {
+        const index = patterns.findIndex(pattern => pattern.id === patternId);
+        if (index >= 0) this.patternIndex.set(index);
+      }
+      const date = params.get('date');
+      if (date && this.dates().includes(date)) this.serviceDate.set(date);
+      const trips = this.trips();
+      const tripId = params.get('course');
+      if (trips.length && tripId) {
+        const index = trips.findIndex(trip => trip.id === tripId);
+        if (index >= 0) this.tripIndex.set(index);
+      }
+      const occurrenceId = params.get('arret');
+      if (occurrenceId) {
+        const route = this.mapRoutes().find(item => item.pattern.stops.some(stop => stop.patternStopId === occurrenceId));
+        const index = route?.pattern.stops.findIndex(stop => stop.patternStopId === occurrenceId) ?? -1;
+        if (route && index >= 0) {
+          this.stopIndex.set(index);
+          this.hover.set({route, index});
+        }
+      } else {
+        this.hover.set(undefined);
+        this.stopIndex.set(0);
+      }
+    });
+  }
+
   @HostListener('window:popstate')
   restoreLocation() {
     if (this.preview()) return;
-    const params = new URL(location.href).searchParams;
-    this.query.set(params.get('q') ?? '');
-    this.selectedId.set(params.get('ligne'));
-    this.resetStop();
+    this.urlRevision.update(value => value + 1);
   }
 
   setFilter(query: string) {
     this.query.set(query);
     if (this.preview()) return;
-    const url = new URL(location.href);
-    if (query) url.searchParams.set('q', query);
-    else url.searchParams.delete('q');
-    url.searchParams.delete('tri');
-    history.replaceState(null, '', url);
+    this.updateUrl({q: query || null, tri: null}, true);
   }
 
   lineUrl(line: CatalogueLine) {
@@ -280,9 +320,7 @@ export class CatalogueComponent {
   selectLine(line: CatalogueLine, event: MouseEvent) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (!this.preview() && this.lineUrl(line) !== location.pathname + location.search) {
-      history.pushState(null, '', this.lineUrl(line));
-    }
+    if (!this.preview()) this.updateUrl({reseau: this.revision(), ligne: line.id, parcours: null, course: null, arret: null});
     this.selectedId.set(line.id);
     this.resetStop();
     if (window.matchMedia('(max-width: 900px)').matches) this.detailHeading()?.nativeElement.focus();
@@ -296,6 +334,7 @@ export class CatalogueComponent {
 
   selectMapStop(index: number) {
     this.stopIndex.set(index);
+    this.updateUrl({arret: this.pattern()?.stops[index]?.patternStopId ?? null});
     const ladder = this.stopLadder()?.nativeElement;
     const item = ladder?.children.item(index);
     if (!ladder || !item) return;
@@ -308,12 +347,29 @@ export class CatalogueComponent {
   selectPattern(index: number) {
     this.patternIndex.set(index);
     this.resetStop();
+    this.updateUrl({parcours: this.pattern()?.id ?? null, course: null, arret: null});
+  }
+
+  selectTrip(index: number) {
+    this.tripIndex.set(index);
+    this.updateUrl({course: this.trip()?.id ?? null});
   }
 
   private resetStop() {
-    this.closeStop();
+    this.hover.set(undefined);
     this.stopIndex.set(0);
     this.stopLadder()?.nativeElement.scrollTo(0, 0);
+  }
+
+  private updateUrl(values: Record<string, string | null>, replace = false) {
+    if (this.preview()) return;
+    const url = new URL(location.href);
+    for (const [key, value] of Object.entries(values)) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    history[replace ? 'replaceState' : 'pushState'](null, '', url);
+    this.urlRevision.update(revision => revision + 1);
   }
 
   private normalize(value: string) {

@@ -40,3 +40,12 @@ management:
   endpoint:
     health:
       show-details: never
+app:
+  map:
+    maptiler-browser-key: ${APP_MAP_MAPTILERBROWSERKEY:}
+  simulation:
+    release-enabled: ${APP_SIMULATION_RELEASE_ENABLED:false}
+    ingestion-key: ${APP_SIMULATION_INGESTION_KEY:}
+    engine-key: ${APP_SIMULATION_ENGINE_KEY:}
+    engine-url: ${APP_SIMULATION_ENGINE_URL:}
+    attempt-token-key: ${APP_SIMULATION_ATTEMPT_TOKEN_KEY:}

@@ -195,6 +195,18 @@
             },
             "minItems": 0,
             "maxItems": 2
+          },
+          "physicalBus": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "string",
+            "minLength": 1
+          },
+          "direction": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
@@ -209,7 +221,10 @@
           "capturedAtUtc",
           "stale",
           "nextPatternStopId",
-          "eta"
+          "eta",
+          "physicalBus",
+          "line",
+          "direction"
         ],
         "additionalProperties": false
       },
@@ -227,6 +242,30 @@
     },
     "resyncRequired": {
       "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "CREATED",
+        "INITIALIZING",
+        "RUNNING",
+        "PAUSED",
+        "FINALIZING",
+        "VALIDATING",
+        "COMPLETED",
+        "FAILED",
+        "CANCELLED"
+      ]
+    },
+    "availability": {
+      "type": "string",
+      "enum": [
+        "STARTING",
+        "READY",
+        "STALE",
+        "UNAVAILABLE",
+        "ENDED"
+      ]
     }
   },
   "required": [
@@ -238,7 +277,9 @@
     "simTimeMs",
     "upserts",
     "removedVehicleIds",
-    "resyncRequired"
+    "resyncRequired",
+    "status",
+    "availability"
   ],
   "additionalProperties": false
 }

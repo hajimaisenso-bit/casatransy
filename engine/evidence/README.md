@@ -125,3 +125,64 @@ A connectivity scan found all 1,029 distinct route edges and all 1,029 distinct 
 ### Recovered SUMO configuration executed locally
 
 The bounded probe ran the original configuration with SUMO 1.29.0 and seed 51002. It first observed movement at simulation second 16. At second 120, L033 vehicle FLEET_L033_000 was moving at 6.66 m/s toward native stop STOP_792695298_2 and had departed native stop STOP_364551629_1 at second 80. Native observations are now available to validate the future trip-execution and stop-occurrence mapping. The configuration ends at 8,340 seconds, distinct from the separate 73B report's 10,800-second run.
+
+
+### Full-horizon qualification
+
+The identity check resolves all 55 GTFS trips by source ID, route, direction and ordered stop IDs. It matches all 1,326 service occurrences to native passenger-service stops across 52 planned vehicles. Native origin-readiness events are separate. L139 p5 and p6 are configured yet unserved. The reduced public feed retains the relevant service stop ordering. It has a different source hash from the research seed feed.
+
+| Evidence | Runtime | Seed | End | Service clock |
+| --- | --- | --- | --- | --- |
+| Recovered native configuration | SUMO 1.29.0 qualification run | 51002 | 8,340 seconds | Elapsed simulation seconds. No absolute origin supplied by the configuration. |
+| 73B archive | SUMO 1.28.0 recorded in context | 52011 | 10,800 seconds | 2026-05-11, 07:00 service origin. All 21,213 raw telemetry rows match origin plus elapsed time. |
+
+At the full native horizon, SUMO 1.29.0 emitted 1,322 of 1,326 events and reported four origin-stop skips due to teleports. All emitted events matched unique planned occurrences. Of those, 1,277 had arrival/departure pairs that differ from 73B. A bare 1.29.0 run with the archived seed, horizon, collision flags and teleports disabled produced 1,254 matched events. The 73B scientific runner, its pinned version, and its exact scenario must be reproduced before approving a launch. The qualification report records missing or ambiguous observations without filling them in.
+
+Repeating the full native configuration with SUMO 1.28.0 produced the identical occurrence report, including the same four skipped origins. The native configuration and scientific-runner behavior remain distinct even when the SUMO version matches the archive. The recovered observer ZIP contains `passenger_model.py`, `vehicle_rotations.py` and stop coordinates required by the 73B runner.
+
+### Recovered 73B scientific profile
+
+The entry point is the archived patched `engine/baseline_runner.py`. It uses the fixed-engine passenger and rotation modules, the exact archived pilot and road network, and the 73B advisory overlay with its frozen 73A service. Archive and member digests pin these inputs. The launcher reads only staged files, stages into a new directory, and excludes research credentials from its subprocess environment. The [reproduction runbook](../simulation/README.md) gives the commands.
+
+| Input or behavior | Verified profile |
+| --- | --- |
+| Runtime | SUMO, SUMO data, TraCI and sumolib 1.28.0, OR-Tools 9.15.6755, XGBoost 3.4.1. The 71 manifest pins these packages. The comparison records local Python and the packages left unpinned by the archived experiment. |
+| Clocks and seeds | SUMO seed 52011, arrival seed 152011, OD seed 252011, service date 2026-05-11 at 07:00 Casablanca service time. One-second step, 10,800-second horizon, five-second telemetry. |
+| Traffic and dispatch | Fixed dispatch with holding disabled. Uses `fleet_corrected.sumocfg` with scientific overrides, including `--time-to-teleport -1`, collision action `warn`, junction collision checks, collision stop time 0, minimum-gap factor 0 and route errors enabled. The verified disruption limits edge `41830789#0` to 2 m/s from elapsed second 1,800 to 2,400. |
+| Passenger service | Original per-stop seeded arrival streams and downstream OD sampling. Alight first, then board from the arrival queue snapshot, subject to capacity. Compute dwell from original door, boarding, alighting and crowding parameters. Passengers are modeled. |
+| Vehicles and stops | Pin 52 physical rotations and 55 planned trip executions. Consume native TraCI stop starts and ends in the verified occurrence order. Handle origin readiness separately from boarding, enforce scheduled readiness and apply terminal turnaround before reuse. |
+| Advisory observer | Derive features from sampled GPS, reached stops and completed segments. Preserve the 21 next-stop and 24 terminal features and original guard rules. Sample every 30 seconds at a per-trip phase hashed from the scientific experiment identifier. The advisor supplies no movement controls. |
+
+An initial fresh run under a new experiment name matched all passenger, stop-service and telemetry rows but produced 2,466 advisory rows, versus the 2,444 archived rows. The run name is a sampling input because the archived observer hashes it with the trip key. The local launcher uses the original name inside a new output directory. Preserve that sampling input separately from the Spring run and attempt identities in O01.
+
+The separately executed 73A shipped self-test passed all 20 HTTP checks and reproduced both raw predictions at zero maximum absolute error over 2,481 archived inference rows. The original age-one-second eligibility checks accepted 2,469 rows. The report is under `engine/artifacts/73a-selftest-verified/`. This establishes frozen serving parity within the simulation-only policy.
+
+The corrected local 73B execution passed the full comparison at second 10,800. It finished 55 trips on 52 vehicles, reused three vehicles, and recorded all 1,326 arrival/departure pairs and passenger-service rows. The 9,658 passenger records and 21,213 telemetry rows matched exactly. All 2,444 observer and HTTP journal rows matched by trip, vehicle, segment and sample clock. The HTTP journal contained 2,430 accepted requests and 14 guard rejections. Raw and served ETA differences were zero; the original tolerances apply only to prediction outputs. There were zero teleports, premature departures or readiness violations. The original validation flag `ml_ready=false` stayed unchanged. See `engine/artifacts/73b-reproduction-52011-final/comparison.json` and its sibling runtime logs.
+
+Scientific parity qualifies this exact profile for release review. Spring still requires an explicitly authorized release and an immutable manifest. Private engine dispatch and ingestion are pending O01. Preserve the date, network and pattern scope of this experiment when designing the application run.
+
+### O00/O01 integrated local execution
+
+The user approved the exact reproduced scientific profile for local simulated operation. Spring published release `73b52011-0000-4000-8000-000000000001` for the qualified historical plan with snapshot SHA-256 `05e881487145e80d0760c2730f712924a0b43055b4cc55a74760f321bc152bc7`. The profile and its ordered trip/stop inputs are defined in `contracts/pilot-73b-profile.json`. Application bindings and identities are frozen in the release and run manifests.
+
+Application run `0a1d3f88-69e9-41b0-96de-93b43d4ae29e`, attempt `ac5c84a5-62e1-42f1-af9a-4d11f2537e87`, reached second 10,800 and `FINALIZING` with worker termination confirmed. Spring committed the contiguous watermark **25,191**. The application MongoDB contained **21,213 vehicle observations**, **2,652 individual arrival/departure events**, and **1,326 passenger-service events** covering 52 vehicles and 55 trips. The integrated runner matched all six scientific result files, including 2,444 advisory records and zero ETA error. The attempt directory under `engine/artifacts/application-runs/` includes the manifest, journal, status and scientific comparison.
+
+The MongoDB pause held the committed watermark at 9,775 with a pending receipt. After recovery the watermark advanced and drained completely. A separate PostgreSQL pause held the worker acknowledgment at 155. Delivery resumed after recovery. Stopping that attempt's worker produced `WORKER_INTERRUPTED`, confirmed process termination, preserved 4,652 acknowledged events and released the slot. Successful command duplicates retained the original receipt. Identical batch retries returned their committed receipt and the latest contiguous watermark. Invalid attempt tokens and conflicting commands/batches were rejected. The lost-response test verifies resend of identical persisted bytes.
+
+The original runner sets `ml_ready=false` explicitly in both failure output and successful baseline validation. It is a fixed artifact flag, independent of the `passed` scientific validation. The recovered passenger module describes demand, origin/destination choices and capacity as illustrative and uncalibrated. The frozen service remains simulation-only and applies its original per-request causal checks. The application retains advisory journals as evidence. P01 owns qualification and publication of any operator-facing estimate.
+
+### O02/O03 live read and browser evidence
+
+The regression run `ae26d146-7c48-4363-8488-7b3c97dcda19` reproduced 73B in the final engine build and committed 25,191 events. An authenticated WebSocket received real projections that matched snapshot revision and epoch, including after reconnect. Anonymous access, missing CONNECT CSRF and an unrelated run subscription were rejected. A separate browser run temporarily paused engine delivery. Spring retained 38 last-known vehicles as stale and recovered on resume. The browser run also finished with scientific parity and a total of 25,191 acknowledged events. MongoDB contained 7,410 genuine zero-speed observations for that run.
+
+Browser checks used the signed-in Angular app, its real Spring WebSocket and the approved SUMO worker. Verified the 62-line directory, line search, vehicle list and details, stop progression, follow action, keyboard inspector and 390px and 320px widths. Screenshots and check results are under `engine/artifacts/control-center-review/`. The application remains staffed simulation only and the completed worker remains in Spring's `FINALIZING` state pending O04 archive validation.
+
+### O04 archive validation and restart
+
+The worker now seals the final replay and a manifest binding the immutable input, scientific parity report and ordered event stream. Spring verifies the final horizon and passenger conservation, contiguous PostgreSQL receipts, MongoDB event identities and payload checksums, and replay bytes. It stores the accepted manifest before exposing the run as completed. The browser’s historical replay prefers the most recent validated application run and labels it as a recorded simulated service.
+
+The existing verified run was recovered from retained evidence and rendered in historical replay. A fresh approved run reached 10,800 simulated seconds, produced all 25,191 events and preserved the scientific comparison after Spring restarted mid-run. The worker process group identity lets a restarted supervisor retain a fenced run while its worker is active and report failure only after it can verify termination. A focused engine test exercised both branches. The separate real supervisor interruption exercise was unavailable because automatic approval review timed out.
+
+### P01 causal eligibility audit
+
+Run `python engine/prediction/check_pilot_eligibility.py <attempt-directory>` against a completed scientific attempt. The audited 73B run included 2,430 accepted API responses and 14 scientific guard rejections. Thirty-four accepted responses targeted a stop already reached at evaluation time, leaving 2,396 paired eligible rows. On this simulation, median absolute error was 6.05 seconds for next-stop arrival and 81.18 seconds for terminal arrival. These descriptive results use one recorded simulation. Live publication still requires the target occurrence and readiness check at issue time with a visible freshness policy.

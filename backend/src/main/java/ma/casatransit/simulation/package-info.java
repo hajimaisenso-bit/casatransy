@@ -1,2 +1,2 @@
-/** Simulation module placeholder. Implement only with the corresponding slice. */
+/** Owns simulation run identity, frozen inputs and execution slots. */
 package ma.casatransit.simulation;

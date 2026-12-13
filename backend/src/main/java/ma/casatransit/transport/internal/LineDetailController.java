@@ -3,6 +3,7 @@ package ma.casatransit.transport.internal;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.SQLException;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -26,8 +27,11 @@ class LineDetailController {
         return jdbc.query("""
             SELECT id,direction,destination,shape_id,stops,coordinates FROM transport.route_pattern
             WHERE network_version_id=? AND source_route_id=? ORDER BY direction,destination,shape_id,id
-            """, (rs,n) -> new Pattern(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4),
-                tree(rs.getString(5)), tree(rs.getString(6))), version, route);
+            """, (rs,n) -> {
+                UUID id = rs.getObject(1, UUID.class);
+                return new Pattern(id, rs.getString(2), rs.getString(3), rs.getString(4),
+                    occurrences(id, tree(rs.getString(5))), tree(rs.getString(6)));
+            }, version, route);
     }
 
     record StopLine(String sourceRouteId, String publicCode, String name) {}
@@ -67,5 +71,19 @@ class LineDetailController {
     private JsonNode tree(String value) throws SQLException {
         try { return value == null ? null : json.readTree(value); }
         catch (com.fasterxml.jackson.core.JsonProcessingException invalid) { throw new SQLException("Invalid stored geometry or timetable", invalid); }
+    }
+
+    JsonNode occurrences(UUID pattern, JsonNode source) {
+        var result = json.createArrayNode();
+        for (int index = 0; index < source.size(); index++) {
+            var occurrence = source.get(index).deepCopy();
+            ((com.fasterxml.jackson.databind.node.ObjectNode) occurrence).put("patternStopId", patternStopId(pattern, index));
+            result.add(occurrence);
+        }
+        return result;
+    }
+
+    static String patternStopId(UUID pattern, int index) {
+        return UUID.nameUUIDFromBytes((pattern + "/" + index).getBytes(StandardCharsets.UTF_8)).toString();
     }
 }

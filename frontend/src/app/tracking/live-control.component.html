@@ -1,0 +1,159 @@
+<section class="control-workspace" aria-labelledby="control-title">
+  <header class="control-header">
+    <div>
+      <h1 id="control-title">Poste de contrôle</h1>
+      <p>Simulation opérationnelle</p>
+    </div>
+    <div class="run-context" aria-label="Contexte de simulation">
+      <span><b>Exécution</b> {{ fleet.context()?.runId || 'Aucune' }}</span>
+      <span><b>Plan</b> {{ fleet.context()?.planVersionId || '—' }}</span>
+      <span><b>Horloge</b> {{ clock(fleet.snapshot()?.simTimeMs) }}</span>
+    </div>
+    <div class="run-status" [class.is-live]="isLive()" role="status">
+      <span class="status-dot" aria-hidden="true"></span>{{ simulatorMessage() }}
+    </div>
+  </header>
+
+  <div class="work-grid" [class.directory-hidden]="!listOpen()" [class.inspector-hidden]="!inspectorOpen()">
+    <aside id="live-directory" class="directory" aria-label="Sélection opérationnelle">
+      <div class="panel-tools">
+        <button type="button" [attr.aria-expanded]="listOpen()" aria-controls="live-directory" (click)="toggleList()">
+          {{ listOpen() ? 'Masquer' : 'Explorateur' }}
+        </button>
+      </div>
+      <div class="directory-switch" role="tablist" aria-label="Éléments du réseau">
+        <button type="button" role="tab" [attr.aria-selected]="listMode() === 'lines'" (click)="listMode.set('lines')">Lignes</button>
+        <button type="button" role="tab" [attr.aria-selected]="listMode() === 'vehicles'" (click)="listMode.set('vehicles')">Véhicules</button>
+      </div>
+
+      @if (listMode() === 'lines') {
+        <div class="directory-search">
+          <label for="live-line-query">Rechercher une ligne</label>
+          <input id="live-line-query" type="search" [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Numéro ou destination">
+        </div>
+        <div class="directory-list">
+          <button class="all-lines" type="button" [attr.aria-pressed]="chosenLine() === ''" (click)="selectLine('')">Toutes les lignes suivies</button>
+          @if (!networkAllowed()) {
+            <p class="quiet-message">Votre compte dispose du suivi de la simulation.</p>
+          } @else if (directoryState() === 'error') {
+            <p class="quiet-message" role="alert">Le catalogue est indisponible.</p>
+          } @else if (directoryState() === 'loading') {
+            <p class="quiet-message" role="status">Chargement des lignes…</p>
+          } @else {
+            @for (line of visibleLines(); track line.id) {
+              <button class="directory-row" type="button" [attr.aria-pressed]="chosenLine() === line.id" (click)="selectLine(line.id)">
+                <span class="line-token">{{ label(line) }}</span>
+                <span class="row-copy"><strong>{{ line.name }}</strong>
+                  <small>{{ coveredLines().has(line.id) ? vehicleCountForLine(line.id) + ' bus observés' : 'Catalogue' }}</small>
+                </span>
+              </button>
+            } @empty { <p class="quiet-message">Aucune ligne suivie trouvée.</p> }
+          }
+        </div>
+      } @else {
+        <div class="directory-search">
+          <label for="live-vehicle-query">Rechercher un véhicule</label>
+          <input id="live-vehicle-query" type="search" [value]="vehicleQuery()" (input)="vehicleQuery.set($any($event.target).value)" placeholder="Ligne ou identifiant">
+        </div>
+        <div class="directory-list">
+          @if (chosenLine()) {
+            <button class="all-lines" type="button" (click)="selectLine('')">Afficher tous les véhicules</button>
+          }
+          @for (vehicle of visibleVehicles(); track vehicle.vehicleInstanceId) {
+            <button class="directory-row" type="button" [attr.aria-pressed]="chosenVehicle() === vehicle.vehicleInstanceId" (click)="selectVehicle(vehicle.vehicleInstanceId)">
+              <span class="line-token">{{ vehicle.line }}</span>
+              <span class="row-copy"><strong>{{ vehicle.physicalBus }}</strong>
+                <small>{{ vehicle.stale || !isLive() ? 'Dernière position connue' : speed(vehicle) + ' km/h' }}</small>
+              </span>
+            </button>
+          } @empty {
+            <p class="quiet-message">{{ isLive() ? 'Aucun véhicule observé dans cette sélection.' : simulatorMessage() + '.' }}</p>
+          }
+        </div>
+      }
+    </aside>
+
+    <div class="operating-map">
+      <app-route-map [fullHeight]="true" [animateVehicles]="isLive()" [routes]="displayRoutes()" [vehicles]="markers()"
+        [satelliteStyleUrl]="satelliteStyleUrl()" [terrainUrl]="terrainUrl()" [selectedVehicleId]="chosenVehicle()" [followVehicle]="followingMarker()"
+        [focusedStop]="stopSelection()" (selectVehicle)="selectVehicle($event)" (selectStop)="setStop($event)"
+        (manualPan)="following.set(false)" />
+    </div>
+
+    <aside id="live-inspector" class="inspector" aria-label="Détails opérationnels">
+      <div class="panel-tools">
+        <button type="button" [attr.aria-expanded]="inspectorOpen()" aria-controls="live-inspector" (click)="toggleInspector()">
+          {{ inspectorOpen() ? 'Masquer' : 'Inspecteur' }}
+        </button>
+      </div>
+      @if (selectedVehicle(); as vehicle) {
+        <div class="inspector-head">
+          <span class="line-token">{{ vehicle.line }}</span>
+          <h2 #inspectorHeading tabindex="-1">{{ vehicle.physicalBus }}</h2>
+          <p>{{ vehicle.stale || !isLive() ? 'Dernière position connue' : 'Véhicule simulé' }}</p>
+        </div>
+        <div class="vehicle-actions">
+          <button type="button" [attr.aria-pressed]="following()" [disabled]="!isLive() || vehicle.stale" (click)="following.set(!following())">
+            {{ following() ? 'Arrêter le suivi' : 'Suivre sur la carte' }}
+          </button>
+          @if (!fullVehicle()) { <a [href]="'#controle/vehicule/' + vehicle.vehicleInstanceId">Fiche du véhicule</a> }
+        </div>
+        <dl class="vehicle-facts">
+          <div><dt>Vitesse mesurée</dt><dd>{{ speed(vehicle) }} <small>km/h</small></dd></div>
+          <div><dt>Position à</dt><dd>{{ clock(vehicle.observedSimTimeMs) }}</dd></div>
+          <div><dt>Passagers simulés</dt><dd>{{ vehicle.occupancy ?? '—' }} <small>/ {{ vehicle.capacity }}</small></dd></div>
+          <div><dt>Dernier départ</dt><dd>{{ clock(detailData()?.lastDepartureSimTimeMs) }}</dd></div>
+        </dl>
+        <div class="next-stop">
+          <h3>Prochain arrêt</h3>
+          <p>{{ nextStop()?.name || 'Arrêt indisponible' }}</p>
+          <small>ETA indisponible · modèle non qualifié</small>
+        </div>
+        @if (detailData(); as detail) {
+          <ol class="stop-progress" aria-label="Progression du parcours">
+            @for (stop of detail.stops; track stop.patternStopId) {
+              <li [class.reached]="detail.progressIndex != null && stop.index <= detail.progressIndex" [attr.aria-current]="stop.patternStopId === vehicle.nextPatternStopId ? 'step' : null">
+                <span class="stop-point" aria-hidden="true"></span>
+                <span>{{ stop.name }}
+                  @if (stop.patternStopId === vehicle.nextPatternStopId) { <small>Prochain arrêt</small> }
+                  @else if (stop.observedDepartureSimTimeMs != null) {
+                    <small>Observé · {{ stop.departureDeviationS == null ? 'écart indisponible' : deviationLabel(stop.departureDeviationS) }}</small>
+                  }
+                </span>
+              </li>
+            }
+          </ol>
+        } @else if (detail.isLoading()) { <p class="quiet-message" role="status">Chargement du parcours…</p> }
+        @else if (detail.error()) { <p class="quiet-message" role="alert">Progression du parcours indisponible.</p> }
+      } @else if (selectedLine(); as line) {
+        <div class="inspector-head">
+          <span class="line-token">{{ label(line) }}</span>
+          <h2>{{ line.name }}</h2>
+          <p>{{ !fleet.context()?.runId ? 'Aucune simulation active' : 'Périmètre de simulation' }}</p>
+        </div>
+        @if (patterns().length) {
+          <app-choice-picker label="Sens ou variante" [choices]="patternLabels()" [selected]="variantIndex()" (change)="selectPattern($event)" />
+        }
+        @if (displayRoutes()[0]; as route) {
+          <ol class="stop-progress" aria-label="Arrêts du parcours">
+            @for (stop of route.pattern.stops; track $index) {
+              <li [attr.aria-current]="stopSelection()?.index === $index ? 'step' : null">
+                <span class="stop-point" aria-hidden="true"></span>
+                <button type="button" (click)="setStop({route: route, index: $index})">{{ stop.name }}</button>
+              </li>
+            }
+          </ol>
+        }
+      } @else {
+        <div class="empty-inspector">
+          <h2>Aucune ligne sélectionnée</h2>
+          @if (fleet.context()?.runId) {
+            <p>La simulation couvre {{ coveredLines().size }} lignes. Sélectionnez-en une pour afficher ses bus.</p>
+          } @else {
+            <p>Aucune simulation n'est active. Lancez 73B hors navigateur pour afficher les véhicules.</p>
+          }
+        </div>
+      }
+    </aside>
+  </div>
+</section>

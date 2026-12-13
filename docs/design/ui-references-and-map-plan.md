@@ -66,3 +66,10 @@ Drawing the bus route, matching observations to that route, and calculating a ne
 - **N02/N03:** connect the reusable catalogue component to a reviewed backend view model and stable detail routing; expose exact stop occurrences and qualified geometry.
 - **N04:** add MapLibre, a qualified basemap and synchronized route/stop selection. Prove one real historical pattern before adding map styles.
 - **O02/O03:** connect verified observations and the bus inspector; add bounded movement, stale states and replay/live clock tests. No cosmetic live dots before this integration.
+
+## Poste de contrôle handoff for O03
+
+- Keep the sidebar navigation and use the full workspace height for MapLibre. Make lines and vehicles searchable beside the map. Collapse the list and the selected-item inspector independently. On narrow screens, open them over the map and restore keyboard focus when they close.
+- Share the operating run, selected pattern, stop occurrence and vehicle across map symbols, results and inspectors. Keep the camera and selection stable when telemetry arrives or the basemap switches. Fit and follow are explicit actions. Panning exits follow.
+- A line inspector links to the existing line detail. A vehicle inspector links to a dedicated vehicle detail with measured speed, the last observed stop departure, the observed terminus departure, and the next stop. Use actual stop occurrences for route progress, including repeated stops. Show estimates with their source and time when P01/P02 supply them.
+- Use Google AI Studio only for interaction references. Begin O03 with Better Interface to audit the current screens, then use Impeccable to design the workspace and Emil Design Engineering to refine focus, panels and interaction motion.

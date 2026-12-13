@@ -38,8 +38,10 @@ The French menu names come from [the art direction](docs/casatransit-ui-art-dire
 | 1 | F02 / O00 | Run the checksum-pinned pilot configuration and archived road network with a pinned SUMO/TraCI version. Capture time, vehicle identity, coordinates and speed directly from a running process. Reconcile the pilot configuration clock with the archived research report before claiming parity. |
 | 2 | O00 / O01 / O04 | Spring owns approval, run and attempt identity, and the single active slot. The external command requests the authorized run and FastAPI starts the pinned SUMO process. Ingest observations and stop events with ordered identities, freshness, retry and failure recovery. |
 | 3 | O02 / O03 | Build Poste de contrôle with line and vehicle selection, map follow, current position on the route strip and stable vehicle detail URLs. The vehicle inspector shows speed, actual previous-stop and origin departures, next stop and source-labelled arrivals. Snapshot, reconnect and stale states must preserve the selected vehicle. |
-| 4 | F01 / N04 / O03 | Use a graphite navigation rail and a full-height map with a layers menu and grouped zoom/recenter controls. Keep the selected vehicle and route readable at desktop and phone widths. Use the interaction conventions from familiar map apps with CasaTransit’s own visual design. |
+| 4 | F01 / N04 / O03 | Refine the real Angular Lignes flow, route directions/terminal symbols, map overlays and local state transitions; keep live/replay context distinct. See [Lignes & Réseau visual/state plan](docs/design/lignes-network-visual-state-plan-v0.1.md). |
 | 5 | P01 / P02 / L01 | Evaluate qualified ETA inputs. Show next-stop and terminal predictions when supported, with a matching timetable fallback and explicit unavailable states. Compare estimates against actual stop events before claiming model accuracy. |
+
+**Lignes / Réseau follow-up.** F01 visual acceptance remains open. The static HTML in `docs/design/f01-preview/` was a rough design mockup and is not the actual app or an accepted visual reference. Work and review against the signed-in Angular app. The new plan records current spec alignment, state-reset causes, backend contract work and a primary-source library assessment before those tickets begin.
 
 ## Data and module boundaries
 

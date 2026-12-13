@@ -116,5 +116,5 @@ The **Suivi** workspace plays archived SUMO positions on their simulation clock.
 python3 engine/evidence/export_pilot_replay.py /path/to/73B.zip engine/artifacts/pilot-replay-73B.json --pilot /path/to/pilot.zip
 ```
 
-Set `APP_MAP_MAPTILER_BROWSER_KEY` to an origin-restricted MapTiler browser key to enable **Satellite**. The browser receives this key to load attributed tiles. See [MapTiler browser key setup](https://docs.maptiler.com/guides/developer/credentials/api-key/).
+Set `APP_MAP_MAPTILERBROWSERKEY` to an origin-restricted MapTiler browser key to enable **Satellite hybride** and **Relief 3D**. The key is sent only to authenticated staff through map configuration and must be restricted to the app's browser origins. The satellite mode uses the hybrid style (imagery plus labels); terrain uses MapTiler Terrain RGB. See [MapTiler browser key setup](https://docs.maptiler.com/guides/developer/credentials/api-key/), [hybrid map style](https://docs.maptiler.com/client-js/api/variables/index.defaultReferenceStyleMap/) and [MapLibre terrain setup](https://maplibre.org/maplibre-gl-js/docs/examples/3d-terrain/).
 # casatrasit

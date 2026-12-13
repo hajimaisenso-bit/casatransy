@@ -86,7 +86,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-      x-contract-status: proposed
+      x-contract-status: implemented
       requestBody:
         required: true
         content:
@@ -175,7 +175,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-      x-contract-status: proposed
+      x-contract-status: implemented
       requestBody:
         required: true
         content:
@@ -393,7 +393,7 @@ paths:
   /internal/v1/artifacts/{artifactId}:
     get:
       operationId: fetchInputArtifact
-      description: fetchInputArtifact
+      description: Fetch the frozen manifest by run ID. Requires the active attempt token.
       parameters:
       - name: artifactId
         in: path
@@ -461,8 +461,10 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-      x-contract-status: proposed
-      security: *id004
+      x-contract-status: implemented
+      security:
+      - serviceBearer: []
+        attemptToken: []
 components:
   schemas:
     Problem:
@@ -1473,6 +1475,11 @@ components:
           - type: 'null'
         processTerminated: *id014
         heartbeatAtUtc: *id013
+        failureCode:
+          anyOf:
+          - type: string
+            pattern: '^[A-Z_]{1,48}$'
+          - type: 'null'
         commandOutcome:
           anyOf:
           - type: object

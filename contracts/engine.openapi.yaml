@@ -40,7 +40,7 @@ paths:
                 - ready
                 - engineBuild
                 - supportedContractVersions
-                additionalProperties: false
+                additionalProperties: true
         '400':
           description: Problem details
           content:
@@ -95,7 +95,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-      x-contract-status: proposed
+      x-contract-status: implemented
       security: &id003
       - serviceBearer: []
   /internal/v1/runs/{runId}/attempts/{attemptId}/start:
@@ -174,7 +174,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-      x-contract-status: proposed
+      x-contract-status: implemented
       requestBody:
         required: true
         content:
@@ -279,7 +279,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-      x-contract-status: proposed
+      x-contract-status: implemented
   /internal/v1/runs/{runId}/attempts/{attemptId}/commands:
     post:
       operationId: engineControlRun
@@ -1812,6 +1812,11 @@ components:
           - type: 'null'
         processTerminated: *id015
         heartbeatAtUtc: *id014
+        failureCode:
+          anyOf:
+          - type: string
+            pattern: '^[A-Z_]{1,48}$'
+          - type: 'null'
         commandOutcome:
           anyOf:
           - type: object

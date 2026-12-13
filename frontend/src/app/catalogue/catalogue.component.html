@@ -13,7 +13,7 @@
     }
     @if (!preview()) {
       <div class="map-frame">
-        <app-route-map [routes]="mapRoutes()" [satelliteUrl]="satelliteUrl()" [activeKey]="pattern()?.id" [selected]="stopIndex()"
+        <app-route-map [routes]="mapRoutes()" [satelliteStyleUrl]="satelliteStyleUrl()" [terrainUrl]="terrainUrl()" [activeKey]="pattern()?.id" [selected]="stopIndex()"
           [focusedStop]="hover()" (selectStop)="inspectStop($event)" />
       </div>
       @if (mapRoutes().length) {
@@ -68,13 +68,13 @@
           @if (!preview()) {
             <div class="schedule-tools">
               @if (dateChoices().length) {
-                <app-choice-picker label="Date de service" [choices]="dateChoices()" [selected]="dateIndex()" (change)="serviceDate.set(dates()[$event])" />
+                <app-choice-picker label="Date de service" [choices]="dateChoices()" [selected]="dateIndex()" (change)="setServiceDate(dates()[$event])" />
               } @else {
                 <label>Date de service <input #date type="text" placeholder="AAAA-MM-JJ" [value]="serviceDate()"
                   (change)="setServiceDate(date.value)"></label>
               }
               @if (trips().length > 1) {
-                <app-choice-picker label="Départ prévu" [choices]="tripLabels()" [selected]="tripIndex()" (change)="tripIndex.set($event)" />
+                <app-choice-picker label="Départ prévu" [choices]="tripLabels()" [selected]="tripIndex()" (change)="selectTrip($event)" />
               }
             </div>
             @if (scheduleLoading()) { <p role="status">Chargement des horaires…</p> }
@@ -86,19 +86,24 @@
         @if (hover(); as point) {
           @if (hoverStop(); as stop) {
             <section class="stop-readout" aria-label="Informations sur l’arrêt">
-              <div class="stop-card-title"><h3>{{ stop.name }}</h3><button type="button" aria-label="Fermer la fiche arrêt" (click)="closeStop()">×</button></div>
-              <p class="map-direction"><span [style.background]="point.route.color"></span>{{ point.route.line.publicCode || point.route.line.id }} · Vers {{ point.route.pattern.destination || point.route.pattern.stops.at(-1)?.name }}</p>
-              @if (hoverScheduleLoading()) { <p>Chargement de l’horaire…</p> }
+              <div class="stop-card-title"><div><p class="stop-eyebrow">ARRÊT SÉLECTIONNÉ</p><h3>{{ stop.name }}</h3></div>
+                <button type="button" aria-label="Fermer la fiche arrêt" (click)="closeStop()"><svg lucideX aria-hidden="true"></svg></button></div>
+              <p class="map-direction"><span [style.background]="point.route.color"></span><strong>{{ point.route.line.publicCode || point.route.line.id }}</strong>
+                <svg lucideArrowRight aria-hidden="true"></svg>{{ point.route.pattern.destination || point.route.pattern.stops.at(-1)?.name }}</p>
+              @if (hoverScheduleLoading()) { <p class="schedule-status" role="status">Chargement de l’horaire…</p> }
               @else if (hoverTrip(); as scheduled) {
-                <p>Horaire prévu · départ de la course {{ clock(scheduled.times[0]?.[1] ?? scheduled.times[0]?.[0]) }}</p>
-                <dl class="stop-durations">
+                <p class="schedule-status"><svg lucideClock3 aria-hidden="true"></svg><span>Course prévue</span><strong>{{ clock(scheduled.times[0]?.[1] ?? scheduled.times[0]?.[0]) }}</strong></p>
+                <dl class="stop-timings">
+                  <div class="time-row"><dt><svg lucideMapPin aria-hidden="true"></svg><span title="Arrivée prévue à cet arrêt">Ici</span></dt><dd>{{ clock(scheduled.times[point.index]?.[0] ?? scheduled.times[point.index]?.[1]) }}</dd></div>
                   @if (point.route.pattern.stops[point.index + 1]; as next) {
-                    <div><dt>{{ next.name }}</dt><dd>{{ hoverDuration(true) }}</dd></div>
+                    <div class="time-row"><dt><svg lucideArrowRight aria-hidden="true"></svg><span [title]="'Prochain arrêt · ' + next.name">Prochain · {{ next.name }}</span></dt>
+                      <dd>{{ clock(scheduled.times[point.index + 1]?.[0] ?? scheduled.times[point.index + 1]?.[1]) }} <small>{{ hoverDuration(true) }}</small></dd></div>
                   }
-                  <div><dt>Jusqu’au terminus</dt><dd>{{ hoverDuration(false) }}</dd></div>
+                  <div class="time-row"><dt><svg lucideRoute aria-hidden="true"></svg><span [title]="'Terminus · ' + point.route.pattern.stops.at(-1)?.name">Terminus · {{ point.route.pattern.stops.at(-1)?.name }}</span></dt>
+                    <dd>{{ clock(scheduled.times.at(-1)?.[0] ?? scheduled.times.at(-1)?.[1]) }} <small>{{ hoverDuration(false) }}</small></dd></div>
                 </dl>
-              } @else { <p>Horaire indisponible pour cette direction.</p> }
-              <h4>Lignes à cet arrêt</h4>
+              } @else { <p class="schedule-status">Horaire indisponible pour cette direction.</p> }
+              <h4>Autres lignes à cet arrêt</h4>
               @if (sharedLines.isLoading()) { <p>Chargement des lignes…</p> }
               @else if (sharedLines.hasValue()) {
                 <ul class="shared-lines">

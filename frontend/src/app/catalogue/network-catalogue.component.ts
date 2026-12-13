@@ -36,8 +36,9 @@ interface NetworkLine {
         <h2>Aucun réseau importé</h2><p>Le catalogue sera disponible après un import validé.</p>
       }
     </div>
-    @if (data(); as catalogue) {
-      <app-catalogue [revision]="versions()[selectedVersion()].id" [data]="catalogue" [satelliteUrl]="satelliteUrl()" [preview]="false" />
+    @if (displayed(); as catalogue) {
+      <app-catalogue [revision]="catalogue.revision" [data]="catalogue.data"
+        [satelliteStyleUrl]="satelliteStyleUrl()" [terrainUrl]="terrainUrl()" [preview]="false" />
     }
   `,
   styles: [`
@@ -47,11 +48,12 @@ interface NetworkLine {
   `],
 })
 export class NetworkCatalogueComponent {
-  readonly satelliteUrl = input<string>();
+  readonly satelliteStyleUrl = input<string>();
+  readonly terrainUrl = input<string>();
   readonly versions = signal<NetworkVersion[]>([]);
   readonly versionLabels = signal<string[]>([]);
   readonly selectedVersion = signal(0);
-  readonly data = signal<CataloguePreview | null>(null);
+  readonly displayed = signal<{revision: string; data: CataloguePreview} | null>(null);
   readonly loading = signal(false);
   readonly error = signal('');
   private request = 0;
@@ -70,7 +72,6 @@ export class NetworkCatalogueComponent {
       await this.restoreVersion(true);
     } catch {
       if (request === this.request) {
-        this.data.set(null);
         this.error.set('Le réseau est indisponible. Vérifiez votre session puis réessayez.');
         this.loading.set(false);
       }
@@ -83,25 +84,29 @@ export class NetworkCatalogueComponent {
     const index = id ? this.versions().findIndex(version => version.id === id) : 0;
     if (index < 0) {
       ++this.request;
-      this.data.set(null);
       this.loading.set(false);
       this.error.set('Cette version du réseau est indisponible.');
       return;
     }
-    if (refresh || !this.data() || this.selectedVersion() !== index) await this.selectVersion(index);
+    this.selectedVersion.set(index);
+    if (refresh || !this.displayed() || this.displayed()?.revision !== this.versions()[index]?.id) await this.selectVersion(index);
   }
 
   changeVersion(index: number) {
     const url = new URL(location.href);
     url.searchParams.set('reseau', this.versions()[index].id);
     url.searchParams.delete('ligne');
+    url.searchParams.delete('parcours');
+    url.searchParams.delete('course');
+    url.searchParams.delete('arret');
+    url.searchParams.delete('date');
     history.pushState(null, '', url);
+    this.selectedVersion.set(index);
     void this.selectVersion(index);
   }
 
   async selectVersion(index: number) {
     this.selectedVersion.set(index);
-    this.data.set(null);
     this.error.set('');
     this.loading.set(true);
     const request = ++this.request;
@@ -110,12 +115,12 @@ export class NetworkCatalogueComponent {
       if (!version) return;
       const lines = await this.pages<NetworkLine>('/api/v1/staff/network-versions/' + version.id + '/lines');
       if (request !== this.request) return;
-      this.data.set({
+      this.displayed.set({revision:version.id,data:{
         sourceSha256: version.sourceSha256,
         serviceStart: version.serviceStart,
         serviceEnd: version.serviceEnd,
         lines: lines.map(line => ({ id: line.sourceRouteId, publicCode: line.publicCode, name: line.name, patterns: [] })),
-      });
+      }});
     } catch {
       if (request === this.request) this.error.set('Les lignes sont indisponibles. Vérifiez votre session puis réessayez.');
     } finally {

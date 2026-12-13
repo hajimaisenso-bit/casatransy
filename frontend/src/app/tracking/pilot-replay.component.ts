@@ -4,17 +4,17 @@ import { MapVehicle } from '../catalogue/catalogue.models';
 import { RouteMapComponent } from '../catalogue/route-map.component';
 
 interface ReplayFrame { seconds: number; vehicles: MapVehicle[]; }
-interface PilotReplay { run: string; stopNames?: Record<string, string>; frames: ReplayFrame[]; }
+interface PilotReplay { run: string; serviceDate?: string; serviceOriginSeconds?: number; stopNames?: Record<string, string>; frames: ReplayFrame[]; }
 
 @Component({
   selector: 'app-pilot-replay',
   imports: [RouteMapComponent, ChoicePickerComponent],
   template: `
     <section class="tracking">
-      <header><h1>Historique et replay</h1><p>Relecture SUMO · Casablanca</p></header>
+      <header><h1>Historique et replay</h1><p>Service simulé enregistré · Casablanca @if (replay.hasValue() && replay.value().serviceDate) { · {{ replay.value().serviceDate }} }</p></header>
       @if (replay.hasValue()) {
         <div class="workspace">
-          <app-route-map [vehicles]="visibleVehicles()" [satelliteUrl]="satelliteUrl()" [selectedVehicleId]="vehicleId()" [followVehicle]="following() ? selectedVehicle() : undefined" (selectVehicle)="selectVehicle($event)" />
+          <app-route-map [vehicles]="visibleVehicles()" [satelliteStyleUrl]="satelliteStyleUrl()" [terrainUrl]="terrainUrl()" [selectedVehicleId]="vehicleId()" [followVehicle]="following() ? selectedVehicle() : undefined" (selectVehicle)="selectVehicle($event)" />
           <aside>
             <app-choice-picker label="Ligne" [choices]="lines()" [selected]="lineIndex()"
               (change)="lineIndex.set($event); selectVehicle('')" />
@@ -28,13 +28,13 @@ interface PilotReplay { run: string; stopNames?: Record<string, string>; frames:
               <ul>
                 @for (vehicle of visibleVehicles(); track vehicle.id) {
                   <li><button type="button" [attr.aria-pressed]="vehicle.id === vehicleId()"
-                    (click)="selectVehicle(vehicle.id)"><strong>{{ vehicle.line }}</strong><span>{{ vehicle.id }}</span></button></li>
+                    (click)="selectVehicle(vehicle.id)"><strong>{{ vehicle.line }}</strong><span>{{ vehicle.displayId ?? vehicle.id }}</span></button></li>
                 } @empty { <li>Aucun bus à cet instant.</li> }
               </ul>
             </section>
             @if (selectedVehicle(); as vehicle) {
               <section class="vehicle-details" aria-label="Détails du bus">
-                <div><h2>{{ vehicle.id }}</h2>
+                <div><h2>{{ vehicle.displayId ?? vehicle.id }}</h2>
                   <button type="button" [attr.aria-pressed]="following()" (click)="following.update(value => !value)">Suivre</button>
                 </div>
                 <dl>
@@ -45,7 +45,7 @@ interface PilotReplay { run: string; stopNames?: Record<string, string>; frames:
                 </dl>
               </section>
             } @else if (vehicleId()) { <p>Ce bus est absent à cet instant.</p> }
-            <p class="source">Archive {{ replay.value().run }}</p>
+
           </aside>
         </div>
       } @else if (replay.isLoading()) { <p role="status">Chargement de la relecture…</p> }
@@ -78,7 +78,8 @@ interface PilotReplay { run: string; stopNames?: Record<string, string>; frames:
   `],
 })
 export class PilotReplayComponent {
-  readonly satelliteUrl = input<string>();
+  readonly satelliteStyleUrl = input<string>();
+  readonly terrainUrl = input<string>();
   readonly replay = resource({loader: async ({abortSignal}) => {
     const response = await fetch('/api/v1/staff/replay/pilot', {signal: abortSignal});
     if (!response.ok) throw new Error('Archive unavailable');
@@ -103,8 +104,12 @@ export class PilotReplayComponent {
   });
   readonly selectedVehicle = computed(() => this.visibleVehicles().find(vehicle => vehicle.id === this.vehicleId()));
   readonly time = computed(() => {
-    const seconds = this.frame()?.seconds ?? 0;
-    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+    const elapsed = Math.floor(this.frame()?.seconds ?? 0);
+    const origin = this.replay.hasValue() ? this.replay.value().serviceOriginSeconds : undefined;
+    const seconds = elapsed + (origin ?? 0);
+    const pair = (value: number) => String(value).padStart(2, '0');
+    if (origin == null) return Math.floor(seconds / 60) + ':' + pair(seconds % 60);
+    return pair(Math.floor(seconds / 3600)) + ':' + pair(Math.floor(seconds / 60) % 60) + ':' + pair(seconds % 60);
   });
 
   constructor() {

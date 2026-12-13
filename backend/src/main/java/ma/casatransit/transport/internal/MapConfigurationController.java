@@ -6,14 +6,18 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 class MapConfigurationController {
-    record Configuration(String satelliteUrl) {}
-    private final String satelliteUrl;
+    record Configuration(String satelliteStyleUrl, String terrainUrl) {}
+    private final Configuration configuration;
 
     MapConfigurationController(@Value("${app.map.maptiler-browser-key:}") String key) {
-        satelliteUrl = key.matches("[A-Za-z0-9_-]+")
-            ? "https://api.maptiler.com/tiles/satellite-v4/tiles.json?key=" + key : null;
+        configuration = key.matches("[A-Za-z0-9_-]+")
+            ? new Configuration(
+                "https://api.maptiler.com/maps/hybrid-v4/style.json?key=" + key,
+                "https://api.maptiler.com/tiles/terrain-rgb-v2/tiles.json?key=" + key
+            )
+            : new Configuration(null, null);
     }
 
     @GetMapping("/api/v1/staff/map-config")
-    Configuration configuration() { return new Configuration(satelliteUrl); }
+    Configuration configuration() { return configuration; }
 }

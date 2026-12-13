@@ -24,7 +24,7 @@ class AccountStatusFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                   FilterChain chain) throws ServletException, IOException {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (request.getRequestURI().startsWith("/api/") && authentication != null
+        if ((request.getRequestURI().startsWith("/api/") || request.getRequestURI().equals("/ws")) && authentication != null
                 && authentication.getPrincipal() instanceof StaffAccounts.Staff staff) {
             try {
                 var current = accounts.loadUserByUsername(staff.username());

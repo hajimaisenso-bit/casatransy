@@ -51,3 +51,7 @@ Working implementation: `frontend/src/app/catalogue/`. Preview instructions and 
 See [UI references and map plan](docs/design/ui-references-and-map-plan.md) for the three images supplied by the user, the details to adopt/avoid, and the MapLibre/Turf/Skate assessment. Images are kept in `docs/design/references/` as internal inspiration, not product assets or approved third-party branding. These references supplement the CasaTransit identity; they do not authorize copying the screenshots or inventing their analytics.
 
 The current preview covers catalogue search, sorting, line/variant selection and ordered stops. Geographic maps, timeline playback, live bus inspection and ETA source evaluation remain later acceptance checks. A functioning preview is not approval of the finished design.
+
+## Poste de contrôle
+
+The staff operations workspace extends the existing transit map. The map fills the central pane, with a searchable directory and one independently collapsible inspector. The full catalogue remains accessible, and live coverage follows the active Spring simulation. On narrow viewports the map precedes the directory and vehicle details. A dedicated vehicle URL preserves selection and shows confirmed departures, measured speed, modeled occupancy and ordered stop progress. Vehicle transitions interpolate only between nearby observations for the same trip and stop when the feed becomes stale or the operator requests reduced motion. The control center labels arrival estimates as unavailable until model qualification.

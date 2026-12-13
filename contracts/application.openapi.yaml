@@ -970,43 +970,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-        '412':
-          description: Problem details
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '428':
-          description: Problem details
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
       x-contract-status: proposed
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                decision:
-                  type: string
-                  enum:
-                  - APPROVE
-                  - REQUEST_CHANGES
-                snapshotSha256: &id005
-                  type: string
-                  pattern: ^[a-f0-9]{64}$
-                reason: &id009
-                  anyOf:
-                  - *id001
-                  - type: 'null'
-              required:
-              - decision
-              - snapshotSha256
-              - reason
-              additionalProperties: false
   /api/v1/staff/plan-versions/{id}/publications:
     post:
       operationId: publishPlanVersion
@@ -1389,11 +1353,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
       x-contract-status: proposed
+  /api/v1/staff/runs/releases/73b:
+    post:
+      operationId: publishApproved73BPilot
+      description: Publish the explicitly approved local 73B profile against the qualified historical plan. Requires RUN_RELEASE, staff session, CSRF and local publication enabled. Same plan returns the same immutable release.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [planVersionId]
+              properties:
+                planVersionId: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Immutable pilot release
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [scenarioVersionId, planVersionId, networkVersionId, snapshotSha256]
+                properties:
+                  scenarioVersionId: {type: string, format: uuid}
+                  planVersionId: {type: string, format: uuid}
+                  networkVersionId: {type: string, format: uuid}
+                  snapshotSha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        '401':
+          description: Staff session required
+        '403':
+          description: Publication disabled, release permission missing, or invalid CSRF
+        '409':
+          description: The fixed release already exists against different bindings
+        '422':
+          description: The exact qualified network and all trip occurrences must match
+      x-contract-status: implemented
   /api/v1/staff/runs:
     post:
       operationId: startRun
-      description: Freeze input and reserve slot. Experimental requires scenario;
-        operational requires published plan and fixed policy. No physical commands.
+      description: Reserve run and attempt identities for an exact, approved fixed experimental pilot.
+        Spring freezes the input and creates a pending start command. Engine delivery is a separate step.
       parameters:
       - name: Idempotency-Key
         in: header
@@ -1471,7 +1472,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-      x-contract-status: proposed
+      x-contract-status: implemented
+      x-implementation-scope: experimental-pilot-reservation
       requestBody:
         required: true
         content:
@@ -1522,7 +1524,7 @@ paths:
   /api/v1/staff/runs/{id}:
     get:
       operationId: getRun
-      description: getRun
+      description: Read a reserved pilot run and attempt. Engine status reporting is pending.
       parameters:
       - name: id
         in: path
@@ -1593,7 +1595,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-      x-contract-status: proposed
+      x-contract-status: implemented
+      x-implementation-scope: experimental-pilot-reservation
   /api/v1/staff/runs/{id}/commands:
     post:
       operationId: controlRun
@@ -1814,9 +1817,24 @@ paths:
                     enum:
                     - SIMULATION_DEMO
                     - NO_ACTIVE_RUN
-                required:
-                - runId
-                - mode
+                  networkVersionId:
+                    anyOf: [{type: string, format: uuid}, {type: 'null'}]
+                  planVersionId:
+                    anyOf: [{type: string, format: uuid}, {type: 'null'}]
+                  serviceDate:
+                    anyOf: [{type: string, format: date}, {type: 'null'}]
+                  serviceOriginSeconds: {type: integer, minimum: 0}
+                  coverage:
+                    type: array
+                    items:
+                      type: object
+                      required: [line, direction, patternId]
+                      properties:
+                        line: {type: string}
+                        direction: {type: string}
+                        patternId: {type: string, format: uuid}
+                      additionalProperties: false
+                required: [runId, mode, networkVersionId, planVersionId, serviceDate, serviceOriginSeconds, coverage]
                 additionalProperties: false
         '400':
           description: Problem details
@@ -1872,7 +1890,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-      x-contract-status: proposed
+      x-contract-status: implemented
   /api/v1/staff/runs/{id}/snapshot:
     get:
       operationId: getLiveSnapshot
@@ -1882,6 +1900,10 @@ paths:
         in: path
         required: true
         schema: *id004
+      - name: line
+        in: query
+        schema: {type: string}
+        description: Optional source route code. Projection revisions still cover the shared run.
       responses:
         '200':
           description: Success
@@ -1943,7 +1965,72 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-      x-contract-status: proposed
+      x-contract-status: implemented
+  /api/v1/staff/runs/{id}/vehicles/{vehicleId}:
+    get:
+      operationId: getLiveVehicleDetail
+      description: Inspect an observed vehicle, its current trip and available stop departures. Requires RUN_READ.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: vehicleId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Vehicle and ordered stop progress in the current live snapshot
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [vehicle, originDepartureSimTimeMs, lastDepartureSimTimeMs, lastDepartedPatternStopId, progressIndex, remainingStopCount, stops]
+                additionalProperties: false
+                properties:
+                  vehicle:
+                    $ref: '#/components/schemas/Snapshot/properties/vehicles/items'
+                  originDepartureSimTimeMs:
+                    anyOf: [{type: integer, minimum: 0}, {type: 'null'}]
+                  lastDepartureSimTimeMs:
+                    anyOf: [{type: integer, minimum: 0}, {type: 'null'}]
+                  lastDepartedPatternStopId:
+                    anyOf: [{type: string, format: uuid}, {type: 'null'}]
+                  progressIndex:
+                    anyOf: [{type: integer, minimum: 0}, {type: 'null'}]
+                  remainingStopCount:
+                    type: integer
+                    minimum: 0
+                  stops:
+                    type: array
+                    items:
+                      type: object
+                      required: [patternStopId, sourceStopId, index, name, scheduledArrivalS, scheduledDepartureS,
+                        observedArrivalSimTimeMs, observedDepartureSimTimeMs, arrivalDeviationS, departureDeviationS]
+                      additionalProperties: false
+                      properties:
+                        patternStopId: {type: string, format: uuid}
+                        sourceStopId: {type: string}
+                        index: {type: integer, minimum: 0}
+                        name: {type: string}
+                        scheduledArrivalS:
+                          anyOf: [{type: integer, minimum: 0}, {type: 'null'}]
+                        scheduledDepartureS:
+                          anyOf: [{type: integer, minimum: 0}, {type: 'null'}]
+                        observedArrivalSimTimeMs:
+                          anyOf: [{type: integer, minimum: 0}, {type: 'null'}]
+                        observedDepartureSimTimeMs:
+                          anyOf: [{type: integer, minimum: 0}, {type: 'null'}]
+                        arrivalDeviationS:
+                          anyOf: [{type: integer}, {type: 'null'}]
+                        departureDeviationS:
+                          anyOf: [{type: integer}, {type: 'null'}]
+        '404':
+          description: The vehicle is outside the active projection
+        '503':
+          description: Observed stop departures are unavailable
+      x-contract-status: implemented
   /api/v1/staff/runs/{id}/replay/snapshot:
     get:
       operationId: getReplaySnapshot
@@ -2330,9 +2417,10 @@ components:
           type: array
           items:
             type: object
-            required: [id, sequence, name, lat, lon, pickup, dropoff]
+            required: [id, patternStopId, sequence, name, lat, lon, pickup, dropoff]
             properties:
               id: {type: string}
+              patternStopId: {type: string, format: uuid, description: Stable pattern occurrence identity shared with operational projections}
               sequence: {type: integer, minimum: 1}
               name: {type: string}
               lat: {type: [number, 'null']}
@@ -2696,6 +2784,9 @@ components:
           maximum: 9007199254740991
         simTimeMs: *id017
         status: *id018
+        availability:
+          type: string
+          enum: [STARTING, READY, STALE, UNAVAILABLE, ENDED]
         generatedAtUtc: &id019
           type: string
           format: date-time
@@ -2713,6 +2804,9 @@ components:
                 anyOf:
                 - *id013
                 - type: 'null'
+              physicalBus: {type: string}
+              line: {type: string}
+              direction: {type: string}
               position: &id021
                 type: object
                 properties:
@@ -2788,6 +2882,9 @@ components:
             - vehicleInstanceId
             - tripExecutionId
             - patternId
+            - physicalBus
+            - line
+            - direction
             - position
             - speedMps
             - occupancy
@@ -2807,6 +2904,7 @@ components:
       - revision
       - simTimeMs
       - status
+      - availability
       - generatedAtUtc
       - vehicles
       additionalProperties: false

@@ -7,5 +7,7 @@
   "simTimeMs": 3601000,
   "upserts": [],
   "removedVehicleIds": [],
-  "resyncRequired": false
+  "resyncRequired": false,
+  "status": "RUNNING",
+  "availability": "READY"
 }
